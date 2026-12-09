@@ -31,7 +31,7 @@ jobs:
       - name: Eval harness self-test (demo agent, golden set)
         run: npm run eval -- --agent demo --set golden
       - run: npm run build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: coverage-and-evals
@@ -86,7 +86,7 @@ jobs:
           BASE_URL: http://localhost:3000
           CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
         run: npm run e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: e2e-screenshots

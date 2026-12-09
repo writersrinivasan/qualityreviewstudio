@@ -2,11 +2,12 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
-import { AlertTriangle, Bot, CheckCircle2, ChevronDown, Download, GraduationCap, Loader2, RotateCcw, Square } from "lucide-react";
+import { AlertTriangle, Bot, CheckCircle2, ChevronDown, Download, GraduationCap, Loader2, RotateCcw, Square, ThumbsDown, ThumbsUp } from "lucide-react";
 import { CHECKLIST, CHECKS, KEY, type Status } from "@/lib/data";
 import { phaseResult } from "@/lib/scoring";
 import { cell, rowId } from "@/lib/sheet";
-import { excelRow, rateFor, startReview, stopRun, useWorkspace, type Run } from "@/lib/workspace";
+import { PRICE_PER_MTOK } from "@/config/ai";
+import { excelRow, rateFor, sendFeedback, startReview, stopRun, useWorkspace, type Run } from "@/lib/workspace";
 import { btnGhost, btnPrimary, RagPill, StatusPill } from "@/components/ui";
 import { Elapsed, StepLine } from "./bits";
 import { downloadFilled } from "./download";
@@ -18,6 +19,14 @@ const TILES: { s: Status | "U"; label: string; tone: string }[] = [
   { s: "N", label: "N/A", tone: "from-slate-400 to-slate-500" },
   { s: "U", label: "Not reviewed", tone: "from-slate-200 to-slate-300 !text-slate-700" },
 ];
+
+/** Rough cost from total tokens, priced as input (most of a review's tokens are prompt). */
+function costText(model: string, tokens: number) {
+  const p = PRICE_PER_MTOK[model];
+  if (!tokens) return "";
+  const usd = p ? (tokens / 1e6) * p.input : null;
+  return `${tokens.toLocaleString()} tokens${usd !== null ? ` · ≈ $${usd < 0.01 ? usd.toFixed(4) : usd.toFixed(2)}` : ""}`;
+}
 
 export function RunCard({ run }: { run: Run }) {
   const ws = useWorkspace();
@@ -51,7 +60,7 @@ export function RunCard({ run }: { run: Run }) {
         <span className="grid h-10 w-10 place-items-center rounded-xl bg-white/15"><Bot size={22} /></span>
         <div className="min-w-0 flex-1">
           <p className="text-[16px] font-bold">{running ? "Reviewing your sheet" : run.status === "done" ? "Review complete" : run.status === "stopped" ? "Review stopped" : "Review stopped early"}</p>
-          <p className="truncate text-sm text-blue-100">{run.demo ? "Demo replay of a recorded expert run" : `LangGraph agent · ${run.model}`} · <Elapsed from={run.started} to={run.finished} /></p>
+          <p className="truncate text-sm text-blue-100">{run.demo ? "Demo replay of a recorded expert run" : `LangGraph agent · ${run.model}`} · <Elapsed from={run.started} to={run.finished} />{!run.demo && run.tokens > 0 && <> · {costText(run.model, run.tokens)}</>}</p>
         </div>
         {running ? (
           <button onClick={stopRun} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-white/15 px-3 text-sm font-semibold hover:bg-white/25"><Square size={14} fill="currentColor" /> Stop</button>
@@ -91,6 +100,7 @@ export function RunCard({ run }: { run: Run }) {
             <AlertTriangle size={18} className="mt-0.5 shrink-0" />
             <div>
               <p>{run.error}</p>
+              {run.errorCode === "disabled" && <p className="mt-1 text-sm">Remove your key in Settings to use the demo replay instead.</p>}
               {(run.errorCode === "auth" || run.errorCode === "model") && <Link href="/settings" className="mt-1 inline-block font-semibold text-blue-700 underline">Open key settings</Link>}
             </div>
           </div>
@@ -142,6 +152,13 @@ export function RunCard({ run }: { run: Run }) {
               {keyed.length > 0 && (
                 <button className={btnGhost} onClick={() => setCompare((v) => !v)}><GraduationCap size={17} /> {compare ? "Hide" : "Compare with"} the trainer’s answer key</button>
               )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+              <span>Was this review useful?</span>
+              <button aria-label="Useful" aria-pressed={run.feedback === "up"} onClick={() => sendFeedback(run.id, "up")} className={clsx("grid h-9 w-9 place-items-center rounded-lg ring-1 ring-slate-200 hover:bg-emerald-50", run.feedback === "up" && "bg-emerald-100 text-emerald-700 ring-emerald-300")}><ThumbsUp size={16} /></button>
+              <button aria-label="Not useful" aria-pressed={run.feedback === "down"} onClick={() => sendFeedback(run.id, "down", mismatches.length ? "wrong_status" : retryRows.length ? "missed_rows" : "other")} className={clsx("grid h-9 w-9 place-items-center rounded-lg ring-1 ring-slate-200 hover:bg-rose-50", run.feedback === "down" && "bg-rose-100 text-rose-700 ring-rose-300")}><ThumbsDown size={16} /></button>
+              {run.feedback && <span className="text-slate-500">Thanks. Only your vote is sent, not the checklist.</span>}
             </div>
 
             {compare && keyed.length > 0 && (

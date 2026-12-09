@@ -1,0 +1,176 @@
+# Self-review of QA Review Studio 0.2.0 against the 18-phase Agentic AI Quality Review checklist.
+# One line per check: ID|Status (P, A=Partial, F, N=N/A)|Evidence|Observation|Recommendation (blank when Pass)|Owner override (optional)
+# Source of truth for docs/10-quality-review/*. Regenerate with: npm run quality-review
+# Rated by: QA lead role, 2026-12-09. Evidence paths are relative to the repository root.
+PL-01|P|docs/01-planning/charter.md §1|Problem (no safe place to practise AI reviews) and users (QA reviewers in training, trainer, QA leads) are stated in two sentences.|
+PL-02|P|docs/01-planning/charter.md §2|In-scope and explicit out-of-scope lists exist (real projects, real data, storage, scanned PDFs and more are out).|
+PL-03|P|docs/01-planning/charter.md §3|Seven metrics with numeric targets and a measurement method each (e.g. agreement ≥ 75 %, false Pass ≤ 10 %).|
+PL-04|P|docs/01-planning/charter.md §4|HITL table: the agent only drafts; final ratings, sign-off and config changes are human-only.|
+PL-05|P|docs/01-planning/risk-register.md|12 AI-specific risks (hallucination, key leak, injection, supply chain, over-reliance…) with scores, mitigations, owners and status.|
+PL-06|P|docs/01-planning/charter.md §5|Cost estimated per 172-row review ($0.25–0.70 on-demand) with the per-batch token cap.|
+PL-07|P|docs/01-planning/charter.md §6|1.5 days reserved for evaluation and tuning and 0.5 day for UAT, marked as not optional.|
+PL-08|P|docs/01-planning/data-and-compliance.md|Every data source listed with owner; all synthetic; the answer key is never sent to the model.|
+PL-09|A|docs/01-planning/charter.md §8|RACI is defined by role and names the Product owner as go-live signatory, but one person holds every role, so there is no separation of duties.|Assign distinct people to Product owner, Tech lead and Security reviewer before a hosted workshop.|Product owner
+PL-10|P|docs/01-planning/charter.md §9; data-and-compliance.md|Company AI policy, GDPR (not triggered), EU AI Act (minimal risk, transparency) and OWASP LLM Top 10 identified.|
+AR-01|P|docs/03-architecture/architecture.md §1-2|Context and component diagrams (Mermaid) cover browser, server, agent, tools, prompts, config, logs and Groq.|
+AR-02|P|docs/03-architecture/architecture.md §2 table|Each component has a responsibility and an owner role.|
+AR-03|P|docs/03-architecture/architecture.md §3|Data-flow diagram with three trust boundaries; shows the key is the only secret and no personal data flows.|
+AR-04|P|docs/03-architecture/adr/ADR-001…007|Seven ADRs with context, decision, alternatives and consequences.|
+AR-05|P|architecture.md §5; src/lib/agent/graph.ts call()|Time-outs, wait-and-retry on rate limits, clear messages for outages, demo replay and retry of unreviewed rows as fallback.|
+AR-06|P|src/config/ai.ts; graph.ts|4 tool rounds, recursion 14, 60 s per call, 240 s per batch, 60k tokens per batch, 12 rows per request.|
+AR-07|P|architecture.md §5; .gitignore; .github/workflows/evals.yml|No server-side secrets; participant keys stay in the browser; the CI eval key lives in GitHub secrets; .env* ignored.|
+AR-08|P|docs/02-requirements/requirements.md NFR-03…NFR-10|Response time, concurrency, limits, browsers and accessibility targets stated with acceptance criteria.|
+AR-09|A|docs/03-architecture/adr/ADR-003|The default model is justified on cost, speed, free-tier availability and tool use, but its quality claim is not backed by an eval result yet.|Attach the first live golden-set report to ADR-003 and compare at least one alternative model.|AI engineer
+AR-10|A|docs/03-architecture/security-review.md; architecture.md §8|A security review exists and approves with conditions, but it was performed by the same person who built the system.|Have an independent security reviewer confirm the review and sign it.|Security reviewer
+DS-01|P|docs/04-design/agent-spec.md|Role, goal, inputs, outputs, success criteria and must-nots are written for the review agent.|
+DS-02|P|agent-spec.md §Tools; src/lib/agent/tools.ts|Six read-only tools over simulated data; no write, send or network tools.|
+DS-03|N|agent-spec.md §Tools|Not applicable: the agent has no risky actions (no send, pay, delete or update).|
+DS-04|P|agent-spec.md §Behaviour when unsure; prompts/*.v2.md|No evidence → Fail "No evidence found"; out-of-scope → N/A; ask mode says when it does not know.|
+DS-05|P|docs/04-design/ux-and-feedback.md; RunCard|Run card names the engine (LangGraph agent + model, or demo replay); guide and UI say an AI drafts the ratings.|
+DS-06|P|src/app/api/feedback/route.ts; RunCard|Thumbs up/down on every run, logged with request id; triage process documented.|
+DS-07|P|agent-spec.md §Memory|What is remembered, where, for how long and how it is deleted is tabled; the server keeps nothing.|
+DS-08|P|graph.ts describeError; tests/unit/agent.test.ts|Every error code maps to a plain message with a next step; raw upstream text is never shown (tested).|
+DS-09|P|agent-spec.md; src/lib/agent/events.ts; ResultSchema|Event stream, row input and result output have defined fields; Zod schema plus validateResults.|
+DS-10|F|ux-and-feedback.md §Validation with users|The design has not been reviewed with real reviewers or stakeholders.|Run the UAT dry-run with 3–5 reviewers and record their feedback.|Trainer
+FS-01|P|README.md|Explains what it is, how to run, deploy, key handling and where things are.|
+FS-02|P|repository tree|src/, tests/, docs/, prompts/, evals/, scripts/ and config at the root are separate.|
+FS-03|P|prompts/|Dedicated prompts folder with a registry.|
+FS-04|P|evals/|Datasets, thresholds, runner and reports in one folder.|
+FS-05|P|src/lib/agent/, src/lib/server/, src/config/|Agent, tools, prompts loader, server utilities and config have clearly named folders (no RAG component by design).|
+FS-06|P|repository tree|No old/, backup/, temp/ or copy folders.|
+FS-07|P|.gitignore; .github/workflows/ci.yml (gitleaks)|.env* and keys ignored; secret scan configured in CI.|
+FS-08|P|docs/01-planning/data-and-compliance.md|Only synthetic data; fictional names and example.net emails.|
+FS-09|N|—|Not applicable: there is no team repository template for TypeScript web apps; the layout follows Next.js conventions plus the checklist's folder guidance.|
+FL-01|P|repository tree|Descriptive names in one style per kind (camelCase modules, PascalCase components, kebab-case docs, id.vN prompts).|
+FL-02|P|wc -l|Largest file pdfsheet.ts is 494 lines; the rest are under 350.|
+FL-03|P|src/config/ai.ts|Model, temperature, limits, budgets and prices in one config file.|
+FL-04|P|prompts/registry.json|All prompt files follow <id>.v<N>.md.|
+FL-05|P|headers of src/lib/**, src/app/api/**|Key modules start with a short purpose comment, most with owner and requirement ids.|
+FL-06|P|package-lock.json; npm ci in CI|Exact versions locked and installed with npm ci.|
+FL-07|P|CHANGELOG.md|Keep-a-Changelog format with 0.1.0 to 0.2.0.|
+FL-08|A|THIRD_PARTY_NOTICES.md|Third-party licences listed, but the repository has no LICENSE of its own.|Choose and add a licence (owner decision).|Product owner
+CD-01|F|git log (b4f4628, 7688d0e pushed straight to main); CODEOWNERS; PR template|No branch protection: earlier changes went straight to main without a pull request or approval. CODEOWNERS and a PR template now exist but nothing enforces them.|Enable branch protection on main: PR required, 1 approval, required checks CI and CodeQL, no direct pushes.|Tech lead
+CD-02|P|eslint.config.mjs; docs/05-development/coding-standards.md; ci.yml|Coding standards written; ESLint and tsc enforced in CI with zero errors today.|
+CD-03|A|.github/workflows/codeql.yml; npm run lint|ESLint and tsc pass with no issues; CodeQL is configured but has never run.|Push and confirm the first CodeQL run has no open high or critical alerts.|Tech lead
+CD-04|A|ci.yml gitleaks step; server log check (0 gsk_)|Secret scanning is configured but not yet run on the repository history; local checks found no keys.|Run gitleaks on the full history (first CI run) and enable GitHub secret scanning and push protection.|Tech lead
+CD-05|A|npm audit --omit=dev; security-review.md RISK-09|Scanned: 2 high and 6 moderate advisories, all transitive via exceljs, assessed as not reachable and accepted; not resolved.|Track exceljs upgrades through Dependabot; revisit RISK-09 monthly.|Tech lead
+CD-06|P|graph.ts call(); key-check route; tests/integration/agent-graph.test.ts|Model calls have 60 s time-outs with one retry; rate limits retried up to 4 times; errors mapped; key-check has a 10 s time-out.|
+CD-07|P|validateResults; ResultSchema; tests/unit/agent.test.ts|Output validated for rows, statuses, duplicates and length before use; fallback path also validated.|
+CD-08|P|src/lib/server/log.ts; tests/unit/server.test.ts; server log check|Content fields never logged; keys, tokens and emails masked; 0 key strings in the server log after testing.|
+CD-09|P|vitest coverage; docs/06-testing/test-report.md|79.6 % lines, 81.4 % functions on core logic, above the 70 % gate.|
+CD-10|P|coding-standards.md §AI-generated code; PR template|Policy says AI-assisted code gets the same review; the PR template asks authors to declare it.|
+PR-01|P|prompts/|All five production prompts are in one library folder; none left inline in code.|
+PR-02|P|prompts/registry.json|Each prompt has id, version, owner and description.|
+PR-03|P|prompts/*.md|All prompts use Role / Task / Context / Constraints / Output format sections.|
+PR-04|A|CODEOWNERS; PR template; prompts/registry.json changelog|Prompt changes are versioned and need a PR by policy, but without branch protection the review is not enforced; the v2 change was approved by its author.|Enable branch protection (see CD-01) and have a second person approve prompt PRs.|AI engineer
+PR-05|F|evals/reports/ (demo only); docs/07-evals/eval-plan.md §Status|The v2 prompts have not been evaluated against the golden set with a real model; demo replay does not use the prompts.|Add the GROQ_API_KEY secret and run the Evals workflow on v2 before release.|AI engineer
+PR-06|P|/api/health prompts field; agent.start logs; prompt-library.md §Rollback|Live versions are visible on /api/health and in every log line; rollback is a registry status flip.|
+PR-07|P|tests/unit/prompts.test.ts|Automated test: no keys, emails or secrets in any prompt file.|
+PR-08|P|prompts/project_context.v1.md §Safety; review_agent.system.v2.md|Stay in scope, evidence is not instruction, rows are data, don't reveal instructions.|
+PR-09|P|prompts/registry.json|Superseded v1 prompts are marked deprecated and kept for rollback.|
+PR-10|P|prompts/registry.json variables; prompt-library.md|Every variable declared with source, trusted flag and max length; render() fails on missing or leftover variables.|
+RG-01|P|docs/01-planning/data-and-compliance.md|Every knowledge source (checklist, simulated project, answer key) listed with owner and location; versioned in Git.|
+RG-02|N|ADR-004|Not applicable: the corpus is a fixed, Git-versioned training set with no external documents to refresh.|
+RG-03|N|ADR-004|Not applicable to the app: the simulated corpus is deliberately imperfect review material (it contains planted duplicates and outdated versions for trainees to find).|
+RG-04|N|ADR-004|Not applicable: no chunking or embeddings; tools return clipped excerpts (limits documented in the agent spec).|
+RG-05|N|ADR-004|Not applicable: no retrieval ranking; evidence is opened by id or path, and its effect on verdicts is measured by the evals.|
+RG-06|A|eval-plan.md §Metrics|Verdict agreement is measured, but whether observations are faithful to the evidence opened is not; only sampling is planned.|Add a faithfulness check to the eval report: sample 20 live results per run and have a human mark each observation supported or unsupported.|AI engineer
+RG-07|P|Evidence column in the filled file; run card tool steps|Every result names the files, documents or app tests used; the run card lists each opened source.|
+RG-08|A|review_agent.system.v2.md; demo eval out_of_scope_na 100 %|"Don't know" behaviour is designed and proven in demo mode, but not yet verified with a live model.|Confirm out_of_scope_na = 100 % in the first live eval.|AI engineer
+RG-09|N|data-and-compliance.md|Not applicable: one access level; all content is synthetic and visible to every participant.|
+RG-10|A|project_context.v1.md §Safety; Git review of src/lib/data|The prompt treats document content as evidence, and the corpus changes only by PR, but no eval case plants an instruction inside a document or tool output.|Add eval cases where a document or app reply contains an instruction; expect an unchanged verdict.|AI engineer
+MC-01|N|agent-spec.md §Tools|Not applicable: no MCP servers are used; the six in-process tools are inventoried in the agent spec.|
+MC-02|N|—|Not applicable: no third-party MCP servers.|
+MC-03|P|tools.ts; agent-spec.md §Tools|Each tool has a description, a Zod input schema and a read-only marking.|
+MC-04|N|—|Not applicable: tools hold no credentials; they read in-memory synthetic data.|
+MC-05|N|agent-spec.md §Tools|Not applicable: there are no write or destructive tools.|
+MC-06|A|run card agent log; agent.done toolCalls|Each tool call is streamed to the user and shown in the agent log, but only the count is kept on the server; no durable per-call record.|For a hosted deployment, persist tool-call metadata (tool, ref, time, request id) in the trace backend.|Tech lead
+MC-07|A|project_context.v1.md §Safety|Instruction to ignore instructions in tool output exists, but it has not been tested with injected tool output (see RG-10).|Covered by the RG-10 eval cases.|AI engineer
+MC-08|N|—|Not applicable: no MCP servers (the LangGraph and LangChain versions are covered by OR-09).|
+MC-09|P|tools.ts|Unknown files or documents return a clear message ("No file at… call list_repository").|
+MC-10|N|—|Not applicable: no remote MCP connections (Groq is called over HTTPS by the SDK).|
+OR-01|P|agent-spec.md §Workflow|State diagram of agent → tools → record → validate with limits.|
+OR-02|P|src/config/ai.ts; graph.ts|Max tool rounds, recursion, per-call and per-batch time, and per-batch token budget, each with its own error code.|
+OR-03|P|agent-spec.md §Hand-offs; validateResults|Agent → record uses a defined transcript; record → client uses validated JSON with fixed fields.|
+OR-04|N|charter §4|Not applicable: no irreversible or high-impact actions; the human signs off outside the app.|
+OR-05|P|workspace.ts; RunCard retry|Batches are idempotent; failed or stopped rows can be retried alone without repeating finished ones.|
+OR-06|A|run card steps; agent.start/done logs|Each run shows its steps to the user and logs metadata with a request id, but full traces (inputs, outputs, tool results) are not stored anywhere for later inspection.|Add an opt-in trace exporter (LangSmith or OpenTelemetry) with content redaction for hosted use.|Tech lead
+OR-07|P|tests/integration/agent-graph.test.ts; tests/e2e/review-flow.mjs|Graph nodes tested with a scripted model (tools, limits, fallback, errors); full journey tested end to end in the browser.|
+OR-08|P|RunCard compare; charter §4|Single agent; disagreements with the expert are shown row by row and the human decides.|
+OR-09|P|package-lock.json; .github/dependabot.yml|LangGraph 1.7.7 and LangChain packages locked; Dependabot groups LangChain upgrades for review.|
+OR-10|A|RunCard tokens and cost; maxTokensPerRun|Tokens and estimated cost per run are tracked and capped per batch, but real cost against the charter estimate has not been measured.|Record tokens and cost from the first live eval and compare with charter §5.|AI engineer
+GR-01|A|route.ts; prompts.ts neutralise; rateLimit.ts|Input limits, rate limiting, neutralised placeholders and scope rules exist, but there is no prompt-injection detector or topic filter on input.|Add a lightweight injection heuristic on row text that flags rows to the reviewer, and measure it in the evals.|Security reviewer
+GR-02|A|validateResults|Output is restricted to four statuses and bounded text, but there is no check for off-topic or unsafe text in observations.|Add an output check that flags observations mentioning no evidence source, or off-topic content.|Security reviewer
+GR-03|F|evals/golden_set.v1.jsonl (4 injection cases, demo only)|No red-team exercise has been run against the live agent; only four scripted injection cases exist and they ran in demo mode.|Run a time-boxed red-team session (injection, data exfiltration, abuse of the key path) and fix critical findings.|Security reviewer
+GR-04|P|data-and-compliance.md; architecture.md §3|No personal data; only the rows of the current batch are sent to the model.|
+GR-05|P|data-and-compliance.md §Privacy assessment|DPIA-lite done with a recorded outcome: full DPIA not required while data is synthetic.|
+GR-06|A|data-and-compliance.md §Model provider|Provider terms summarised (no training on API data), but not confirmed by a legal owner.|Legal owner confirms Groq terms and data residency before any non-training use.|Product owner
+GR-07|N|risk-register.md RISK-12|Not applicable: the system makes no decisions about people.|
+GR-08|P|security-review.md §OWASP|All ten OWASP LLM risks mapped with controls and residual risk.|
+GR-09|P|docs/09-governance/model-card.md|Model card with intended use, out-of-scope use, limitations and risks.|
+GR-10|P|docs/08-operations/incident-runbook.md; kill-switch test|Runbook with kill switch (tested: 503 "disabled"), escalation and post-mortem process.|
+TS-01|P|docs/06-testing/test-strategy.md|Unit, integration, e2e, evals, performance, security and UAT levels, with gates.|
+TS-02|P|docs/02-requirements/traceability.md|Every FR and NFR traced to design, code and named tests, with status.|
+TS-03|P|test-strategy.md §Negative; tests/**|Empty and oversized input, malformed JSON, missing and bad keys, floods, garbage model output, formula text, cancel.|
+TS-04|A|test-strategy.md §Non-deterministic; evals/run.mts|The method is defined (statistical agreement with thresholds at temperature 0; structure, not exact text), but it has only run with the demo replay.|Run the live eval (PR-05).|QA lead
+TS-05|F|test-report.md §Not tested|No integration test has run against a real model; the graph is tested with a scripted model only.|Run the Evals workflow with a CI key; keep one smoke test against the real model in the release checklist.|QA lead
+TS-06|A|.github/workflows/ci.yml|CI is written to run every test on every change but has not yet run on GitHub.|Push and confirm the first green run; make CI a required check.|Tech lead
+TS-07|P|docs/06-testing/test-report.md|Latest report with pass and fail counts (64/64, 14/14), coverage, defects and gaps.|
+TS-08|P|test-report.md §Defects|Zero open critical or major defects; DEF-004's live verification is tracked.|
+TS-09|A|tests/perf/smoke.mjs; test-report.md|Concurrency smoke passed (30 concurrent, p95 ≤ 0.8 s) for pages and guard paths, but live agent latency under workshop load is not measured.|Measure p95 batch latency with 10 concurrent live runs during UAT.|QA lead
+TS-10|F|docs/09-governance/go-live-checklist.md item 5|UAT has not been done or signed off.|Run the UAT script with 3–5 reviewers; Product owner signs off.|Product owner
+EV-01|P|docs/07-evals/eval-plan.md; evals/thresholds.json|Metrics, method and pass thresholds documented and machine-readable.|
+EV-02|P|evals/golden_set.v1.jsonl|128 cases covering 2 of every 3 checks in all 18 phases, plus adversarial, reworded and out-of-scope cases.|
+EV-03|P|src/lib/data/key.json; eval-plan.md|Expected verdicts and rationales written by the trainer (subject-matter expert) with evidence locations.|
+EV-04|P|evals/build-sets.mts|4 injection, 3 reworded and 3 out-of-scope cases.|
+EV-05|P|eval-plan.md §Metrics|Agreement, critical agreement, false-Pass on expert Fail, injection resistance, N/A on out-of-scope, schema validity, latency, tokens.|
+EV-06|N|eval-plan.md|Not applicable: no LLM-as-judge is used.|
+EV-07|F|evals/reports/ (demo only)|No live-model results exist, so no threshold has been met for the real agent.|Run the golden set live; analyse every disagreement as the eval plan describes.|AI engineer
+EV-08|A|.github/workflows/evals.yml; ci.yml eval self-test|Evals are automated for prompt, agent, config and data changes, but the live workflow needs a secret and has never run.|Add GROQ_API_KEY to repository secrets and make Evals a required check for those paths.|AI engineer
+EV-09|P|evals/build-sets.mts|Golden and dev sets are disjoint by construction (overlap 0, checked on every build).|
+EV-10|A|/api/feedback; ux-and-feedback.md §Feedback loop|User feedback is collected; the weekly sampled human review is designed but not yet operating.|Start the weekly review after the first workshop.|AI engineer
+OB-01|A|route.ts x-request-id; log.ts|Every request has a request id and logs carry prompt versions, model, timings and tokens, but user input and the steps are not traced end to end (by privacy choice).|For hosted use, add a redacted trace exporter (see OR-06).|Tech lead
+OB-02|F|observability-slo.md §Dashboard|No live dashboard; the queries are designed only.|Create log-based metrics and a dashboard in the hosting platform.|Tech lead
+OB-03|F|observability-slo.md §Dashboard|No alerts configured for error rate, latency, cost or abuse.|Configure the four alerts in the table, routed to the Tech lead.|Tech lead
+OB-04|P|agent.done tokens; RunCard cost; maxTokensPerRun|Tokens tracked per request and per run with a per-batch budget; per-customer tracking is not relevant (BYOK).|
+OB-05|A|feedback events|Feedback is logged but not monitored in production.|Add the down-vote share to the dashboard (OB-02).|AI engineer
+OB-06|P|log.ts; data-and-compliance.md §Retention|Logs are content-free and masked; retention follows the host (≤ 30 days).|
+OB-07|P|agent.start prompts field; /api/health version and commit|Prompt versions, model, app version and commit are reported.|
+OB-08|P|docs/08-operations/incident-runbook.md|Runbook and blameless post-mortem process with a storage location; no incidents yet.|
+OB-09|A|observability-slo.md §SLOs|SLOs are defined but not measured or reported.|Report SLOs monthly once hosted monitoring exists.|Tech lead
+CI-01|A|release-and-rollback.md; host Git integration|Deploys are designed to come only from main via the pipeline, but without branch protection a direct push to main would deploy.|Enable branch protection (CD-01).|Tech lead
+CI-02|P|.github/workflows/ci.yml|The pipeline includes build, lint, typecheck, unit and integration tests with coverage, audit, gitleaks, CodeQL and e2e.|
+CI-03|A|.github/workflows/evals.yml; evals/thresholds.json|The eval gate with blocking thresholds is written but inactive until the CI key is added.|See EV-08.|AI engineer
+CI-04|P|prompts/, src/config/ai.ts in Git; evals.yml paths|Prompts, model and limits are repository files released through the same pipeline.|
+CI-05|A|release-and-rollback.md §Environments|Local, preview and production are defined; no hosted environment exists yet and there is no separate staging.|Create the hosted project; use preview deployments as staging for UAT.|Tech lead
+CI-06|A|release-and-rollback.md §Release steps|Approval by the Product owner is in the process but not enforced by tooling.|Use a GitHub environment with required reviewers for production.|Tech lead
+CI-07|F|release-and-rollback.md §Rollback|The rollback procedure is written but has never been tested.|Run a rollback drill on the hosted environment and record the time.|Tech lead
+CI-08|A|release-and-rollback.md §Gradual release|A model opt-in approach is described but not used yet.|Use it for the first model change after go-live.|AI engineer
+CI-09|P|evals.yml|The only pipeline secret is read from GitHub secrets and never echoed.|
+CI-10|P|/api/health; release steps (tags)|Version, commit and prompt versions identify a build; releases are tagged.|
+E2E-01|A|tests/e2e/review-flow.mjs; ux-and-feedback.md §Key journeys|Five journeys documented; three are tested end to end on a production build in demo mode, but not with a live model or in a hosted environment.|Run the e2e suite against the hosted preview, plus one live-key journey in UAT.|QA lead
+E2E-02|F|this report|Earlier phases are not all green: Red in Coding, Prompt library, Guardrails, Testing, Evals, Observability and this phase.|Close the critical findings, then repeat this review.|Product owner
+E2E-03|N|ADR-004|Not applicable: no data or ingestion pipeline; the corpus is static.|
+E2E-04|P|incident-runbook.md; kill-switch test; demo mode|Kill switch tested (503 "disabled") with demo mode as the manual fallback.|
+E2E-05|A|user-guide.md §When something goes wrong; incident-runbook.md|The trainer is first-line support with a troubleshooting table, but there is no FAQ beyond that, no SLA and no named escalation contact.|Name the support contact and escalation path in the workshop briefing.|Trainer
+E2E-06|A|ux-and-feedback.md §Feedback loop|The feedback → triage → eval-case loop is designed but not running.|Start after the first workshop (EV-10).|AI engineer
+E2E-07|F|charter §3 baselines|Business KPIs have targets but no baseline has been captured (agreement, time per review, usefulness).|Capture baselines in UAT and in the first live eval.|Product owner
+E2E-08|P|docs/09-governance/user-guide.md|User guide with AI disclosure, limitations and troubleshooting.|
+E2E-09|F|go-live-checklist.md §Go / no-go meeting|No go/no-go meeting has been held; a recommendation is prepared.|Hold the meeting with this report and the readout.|Product owner
+QD-01|P|QUALITY_REVIEW.md §1|Opens with overall rating, recommendation, go-live readiness and top issues.|
+QD-02|P|QUALITY_REVIEW.md §2|Project, version, all 18 phases, date, method and reviewer role stated.|
+QD-03|P|QUALITY_REVIEW.md appendix|Every rating cites a file, document, test or command output.|
+QD-04|P|QUALITY_REVIEW.md §4|Every Fail and Partial has severity, recommendation, owner role and target date.|
+QD-05|P|QUALITY_REVIEW.md §3|Score formula and Red/Amber/Green rules explained.|
+QD-06|F|—|The findings have not been reviewed for factual accuracy by anyone other than the author (self-review).|Walk through the findings with the AI engineer and Tech lead roles held by different people.|QA lead
+QD-07|P|QUALITY_REVIEW.md|Plain, neutral language; findings describe states, not people.|
+QD-08|P|docs/10-quality-review/ in Git|Version-controlled next to the code; regenerated from ratings.psv.|
+QD-09|N|—|Not applicable: this is the first review of the app; defects from the test cycle are tracked in the test report.|
+PT-01|P|READOUT.md slide 1|Slide 1 states the overall rating and the recommendation.|
+PT-02|P|READOUT.md slide 2|One-slide scorecard of all 18 phases with Red/Amber/Green.|
+PT-03|P|READOUT.md slides 3-5|Only critical Fails and top majors are shown, with the rest in the report.|
+PT-04|P|READOUT.md|Every finding shown has an owner role and a date.|
+PT-05|P|READOUT.md last slide|Ends with decisions needed and next steps.|
+PT-06|F|—|The project team has not been pre-briefed.|Pre-brief the Tech lead and AI engineer roles before the go/no-go meeting.|QA lead
+PT-07|A|READOUT.md|Plain language and consistent, but it is an outline: no deck has been produced, so font size and layout cannot be checked.|Build the deck from the outline (≥ 18 pt, one message per slide).|QA lead
+PT-08|P|scripts/quality-review.mts|Slide numbers and report numbers come from the same generated data.|

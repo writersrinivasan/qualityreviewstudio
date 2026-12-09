@@ -28,7 +28,7 @@ const sleep = (ms: number, signal?: AbortSignal) =>
     signal?.addEventListener("abort", () => { clearTimeout(t); no(new DOMException("Stopped", "AbortError")); }, { once: true });
   });
 
-const STOP = new Set("the and for are with that this have has was were any all can its from into each been there their does what when where which who how not but use used using our your they them than then also only more such per has have will must should would could is it of to in on by as or an a be at if no yes".split(" "));
+const STOP = new Set("the and for are with that this have has was were any all can its from into each been there their does what when where which who how not but use used using our your they them than then also only more such per has have will must should would could is it of to in on by as or an a be at if no yes within without over under about after before between through during against upon via please confirm".split(" "));
 const words = (t: string) => new Set(t.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w)).map((w) => w.replace(/(ies|es|s)$/, "")));
 
 /** Finds the recorded check closest in meaning to a question the demo has no recording for. */
@@ -41,7 +41,8 @@ export function closestCheck(text: string): { id: string; score: number } | null
     const b = words(c.title);
     let n = 0;
     for (const w of a) if (b.has(w)) n++;
-    const score = n / Math.sqrt(a.size * b.size);
+    // One shared word is a coincidence ("budget"), not a match: require two (DEF-002).
+    const score = n >= 2 ? n / Math.sqrt(a.size * b.size) : 0;
     if (!best || score > best.score) best = { id, score };
   }
   return best && best.score >= 0.25 ? best : null;

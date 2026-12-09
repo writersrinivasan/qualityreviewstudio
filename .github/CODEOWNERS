@@ -1,0 +1,8 @@
+# Changes to these paths need review from the owner role named in docs/01-planning/charter.md (RACI).
+# The repository owner holds every role in this sandbox; replace with team handles in a real project.
+*                         @writersrinivasan
+/prompts/                 @writersrinivasan
+/src/lib/agent/           @writersrinivasan
+/src/config/ai.ts         @writersrinivasan
+/evals/                   @writersrinivasan
+/.github/workflows/       @writersrinivasan

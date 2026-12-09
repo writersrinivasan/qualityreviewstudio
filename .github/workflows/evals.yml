@@ -1,0 +1,49 @@
+# Model-quality gate (EV-04, CD-08). Runs the REAL agent on the golden set when prompts, the agent,
+# the AI config or the eval data change, and on demand. Needs the repository secret GROQ_API_KEY
+# (a dedicated, rate-limited CI key — never a participant's key).
+name: Evals
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Groq model id
+        default: llama-3.3-70b-versatile
+      limit:
+        description: Number of cases (0 = all)
+        default: "0"
+  pull_request:
+    paths:
+      - prompts/**
+      - src/lib/agent/**
+      - src/config/ai.ts
+      - evals/**
+
+permissions:
+  contents: read
+
+jobs:
+  golden:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check the secret is configured
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          if [ -z "$GROQ_API_KEY" ]; then echo "::error::Add the GROQ_API_KEY repository secret to run model evals."; exit 1; fi
+      - name: Run the golden set against the real agent (gated by evals/thresholds.json)
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: npm run eval -- --agent groq --set golden --model "${{ inputs.model || 'llama-3.3-70b-versatile' }}" --limit "${{ inputs.limit || '0' }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-report
+          path: evals/reports/
+          retention-days: 90

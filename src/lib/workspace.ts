@@ -28,6 +28,11 @@ export interface Run {
   started: number;
   finished?: number;
   failedRows: number[];
+  /** Tokens Groq reported for this run, summed over batches (NFR-12; checklist OB-04, OR-10). */
+  tokens: number;
+  /** Server request ids of the batches, for tracing a run in the logs (NFR-08; checklist OB-01). */
+  requestIds: string[];
+  feedback?: "up" | "down";
 }
 export type Msg =
   | { id: string; role: "user"; text: string; file?: string; scope?: string }
@@ -158,8 +163,9 @@ async function streamAgent(body: object, onEvent: (e: AgentEvent) => void, signa
   });
   if (!res.ok || !res.body) {
     let msg = `The server answered ${res.status}.`;
-    try { msg = (await res.json()).error || msg; } catch {}
-    onEvent({ t: "error", text: msg, code: res.status === 401 ? "auth" : "upstream" });
+    let code = res.status === 401 ? "auth" : res.status === 429 ? "rate_limit" : "upstream";
+    try { const j = await res.json(); msg = j.error || msg; code = j.code || code; } catch {}
+    onEvent({ t: "error", text: msg, code });
     return;
   }
   const reader = res.body.getReader();
@@ -179,7 +185,7 @@ async function streamAgent(body: object, onEvent: (e: AgentEvent) => void, signa
   if (buf.trim()) try { onEvent(JSON.parse(buf)); } catch {}
 }
 
-const STOP_CODES = new Set(["auth", "daily_limit", "rate_limit", "model", "cancelled"]);
+const STOP_CODES = new Set(["auth", "daily_limit", "rate_limit", "model", "cancelled", "disabled", "budget"]);
 
 /* ---------- running a review ---------- */
 export async function startReview(prompt: string, groupNames: string[], onlyRows?: number[]) {
@@ -199,7 +205,7 @@ export async function startReview(prompt: string, groupNames: string[], onlyRows
   const runId = uid("r");
   const run: Run = {
     id: runId, prompt, groups: groups.map((g) => g.name), rows: batches.flat(), batches, batch: 0, current: [], steps: [],
-    status: "running", demo, model: demo ? "Demo replay" : st.model, started: Date.now(), failedRows: [],
+    status: "running", demo, model: demo ? "Demo replay" : st.model, started: Date.now(), failedRows: [], tokens: 0, requestIds: [],
   };
   const scope = groups.length === s.groups.length ? `all ${s.groups.length} groups` : groups.map((g) => g.name).join(", ");
   set((x) => ({
@@ -227,6 +233,7 @@ export async function startReview(prompt: string, groupNames: string[], onlyRows
       if (e.t === "tool") addLog("tool", `${e.label}${e.ref ? ` [${e.ref}]` : ""}`);
       else if (e.t === "thought") addLog("thought", e.text);
       else if (e.t === "wait") addLog("wait", e.text);
+      else if (e.t === "done") { if (e.tokens || e.requestId) patchRun(runId, (r) => ({ tokens: r.tokens + (e.tokens ?? 0), requestIds: e.requestId ? [...r.requestIds, e.requestId] : r.requestIds })); }
       else if (e.t === "error") { addLog("error", e.text); batchErr = e.code || "upstream"; if (STOP_CODES.has(batchErr)) { stopCode = batchErr; stopText = e.text; } }
       else if (e.t === "result") {
         const now = Date.now();
@@ -278,6 +285,19 @@ export async function startReview(prompt: string, groupNames: string[], onlyRows
   });
   addLog("end", aborted ? "Stopped by reviewer" : stopCode ? `Stopped: ${stopText}` : "Run complete");
   set((x) => ({ ...x, busy: false }));
+}
+
+/** Thumbs up/down on a run (FR-12; checklist DS-06). Sends only the vote, a reason code and ids — no checklist text. */
+export async function sendFeedback(runId: string, vote: "up" | "down", reason?: string) {
+  const r = state.runs[runId];
+  if (!r) return;
+  patchRun(runId, () => ({ feedback: vote }));
+  try {
+    await fetch("/api/feedback", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ vote, reason, runRequestId: r.requestIds[0], mode: r.demo ? "demo" : "groq", model: r.model, rows: r.rows.length }),
+    });
+  } catch {}
 }
 
 export function stopRun() {

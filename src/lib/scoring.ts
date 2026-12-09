@@ -1,3 +1,4 @@
+/* Playbook scoring (FR-09): phase score, Red/Amber/Green and the overall recommendation. Owner: Tech lead. */
 import { CHECKLIST, type Phase, type Status } from "./data";
 
 export type Rag = "R" | "A" | "G";

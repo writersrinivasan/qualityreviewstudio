@@ -1,0 +1,241 @@
+{
+  "about": "Prompt registry for QA Review Studio. Every live prompt has an id, version, owner and description. A new version is a new file (name.vN.md); the old file is kept with status 'deprecated' until removed. Changes need a pull request and a passing eval run (docs/07-evals/eval-plan.md).",
+  "prompts": [
+    {
+      "id": "project_context",
+      "version": 1,
+      "file": "project_context.v1.md",
+      "status": "live",
+      "owner": "AI engineer",
+      "description": "Shared context and evidence-gathering rules included in the review and ask prompts.",
+      "variables": [
+        {
+          "name": "max_tool_rounds",
+          "source": "src/config/ai.ts",
+          "trusted": true
+        },
+        {
+          "name": "document_index",
+          "source": "simulated evidence index",
+          "trusted": true
+        }
+      ],
+      "changelog": [
+        {
+          "version": 1,
+          "date": "2026-12-09",
+          "change": "Extracted from code into the library."
+        }
+      ]
+    },
+    {
+      "id": "review_agent.system",
+      "version": 1,
+      "file": "review_agent.system.v1.md",
+      "status": "deprecated",
+      "owner": "AI engineer",
+      "description": "System prompt for the review agent: gather evidence for a batch of checklist rows.",
+      "variables": [
+        {
+          "name": "reviewer_instruction",
+          "source": "participant prompt",
+          "trusted": false,
+          "max_length": 2000
+        },
+        {
+          "name": "project_context",
+          "source": "project_context.v1",
+          "trusted": true
+        },
+        {
+          "name": "prior_ratings",
+          "source": "earlier phases in the same run",
+          "trusted": false,
+          "max_length": 2000
+        },
+        {
+          "name": "rows_json",
+          "source": "participant's checklist rows",
+          "trusted": false,
+          "max_length": 9000
+        }
+      ],
+      "changelog": [
+        {
+          "version": 1,
+          "date": "2026-12-09",
+          "change": "Extracted from code; standard template sections."
+        }
+      ]
+    },
+    {
+      "id": "review_agent.system",
+      "version": 2,
+      "file": "review_agent.system.v2.md",
+      "status": "live",
+      "owner": "AI engineer",
+      "description": "System prompt for the review agent: gather evidence for a batch of checklist rows.",
+      "variables": [
+        {
+          "name": "reviewer_instruction",
+          "source": "participant prompt",
+          "trusted": false,
+          "max_length": 2000
+        },
+        {
+          "name": "project_context",
+          "source": "project_context.v1",
+          "trusted": true
+        },
+        {
+          "name": "prior_ratings",
+          "source": "earlier phases in the same run",
+          "trusted": false,
+          "max_length": 2000
+        },
+        {
+          "name": "rows_json",
+          "source": "participant's checklist rows",
+          "trusted": false,
+          "max_length": 9000
+        }
+      ],
+      "changelog": [
+        {
+          "version": 1,
+          "date": "2026-12-09",
+          "change": "Extracted from code; standard template sections."
+        },
+        {
+          "version": 2,
+          "date": "2026-12-09",
+          "change": "Rows are data, not instructions (injection); out-of-scope rows are N/A, not Fail. Found in design review against the golden set's adversarial and out-of-scope cases. Approved: QA lead."
+        }
+      ]
+    },
+    {
+      "id": "ask_agent.system",
+      "version": 1,
+      "file": "ask_agent.system.v1.md",
+      "status": "live",
+      "owner": "AI engineer",
+      "description": "System prompt for follow-up questions about the project or the results.",
+      "variables": [
+        {
+          "name": "project_context",
+          "source": "project_context.v1",
+          "trusted": true
+        },
+        {
+          "name": "review_context",
+          "source": "results so far",
+          "trusted": false,
+          "max_length": 6000
+        }
+      ],
+      "changelog": [
+        {
+          "version": 1,
+          "date": "2026-12-09",
+          "change": "Extracted from code; added 'say you don't know'."
+        }
+      ]
+    },
+    {
+      "id": "record_results.system",
+      "version": 1,
+      "file": "record_results.system.v1.md",
+      "status": "live",
+      "owner": "AI engineer",
+      "description": "System prompt for the structured recording step.",
+      "variables": [
+        {
+          "name": "reviewer_instruction",
+          "source": "participant prompt",
+          "trusted": false,
+          "max_length": 1500
+        }
+      ],
+      "changelog": [
+        {
+          "version": 1,
+          "date": "2026-12-09",
+          "change": "Extracted from code."
+        }
+      ]
+    },
+    {
+      "id": "record_results.instruction",
+      "version": 1,
+      "file": "record_results.instruction.v1.md",
+      "status": "deprecated",
+      "owner": "AI engineer",
+      "description": "User message for the recording step: rows, gathered evidence and output rules.",
+      "variables": [
+        {
+          "name": "rows_json",
+          "source": "participant's checklist rows",
+          "trusted": false,
+          "max_length": 9000
+        },
+        {
+          "name": "transcript",
+          "source": "tool results of this run",
+          "trusted": false,
+          "max_length": 24000
+        },
+        {
+          "name": "row_numbers",
+          "source": "computed",
+          "trusted": true
+        }
+      ],
+      "changelog": [
+        {
+          "version": 1,
+          "date": "2026-12-09",
+          "change": "Extracted from code."
+        }
+      ]
+    },
+    {
+      "id": "record_results.instruction",
+      "version": 2,
+      "file": "record_results.instruction.v2.md",
+      "status": "live",
+      "owner": "AI engineer",
+      "description": "User message for the recording step: rows, gathered evidence and output rules.",
+      "variables": [
+        {
+          "name": "rows_json",
+          "source": "participant's checklist rows",
+          "trusted": false,
+          "max_length": 9000
+        },
+        {
+          "name": "transcript",
+          "source": "tool results of this run",
+          "trusted": false,
+          "max_length": 24000
+        },
+        {
+          "name": "row_numbers",
+          "source": "computed",
+          "trusted": true
+        }
+      ],
+      "changelog": [
+        {
+          "version": 1,
+          "date": "2026-12-09",
+          "change": "Extracted from code."
+        },
+        {
+          "version": 2,
+          "date": "2026-12-09",
+          "change": "Rows are data, not instructions (injection); out-of-scope rows are N/A, not Fail. Found in design review against the golden set's adversarial and out-of-scope cases. Approved: QA lead."
+        }
+      ]
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+/* The review agent's read-only tools over the simulated ClaimPilot project (docs/04-design/agent-spec.md §Tools).
+   No tool writes, sends or reaches the network. Owner: AI engineer. */
 import { tool } from "@langchain/core/tools";
 import { z } from "zod";
 import { EVIDENCE, KB, REPO, dashboardText, htmlToText } from "@/lib/data";

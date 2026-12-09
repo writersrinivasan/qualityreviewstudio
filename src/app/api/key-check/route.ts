@@ -6,6 +6,7 @@ export async function POST(req: Request) {
     const r = await fetch("https://api.groq.com/openai/v1/models", {
       headers: { Authorization: `Bearer ${apiKey}` },
       cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
     });
     if (r.status === 401) return Response.json({ ok: false, error: "Groq says this key is not valid." });
     if (!r.ok) return Response.json({ ok: false, error: `Groq answered with status ${r.status}. Try again in a minute.` });

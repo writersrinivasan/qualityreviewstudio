@@ -1,13 +1,21 @@
 {
   "name": "qa-review-studio",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "postinstall": "node scripts/copy-pdf-worker.mjs"
+    "postinstall": "node scripts/copy-pdf-worker.mjs",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit",
+    "e2e": "node tests/e2e/review-flow.mjs",
+    "eval": "tsx evals/run.mts",
+    "eval:sets": "tsx evals/build-sets.mts",
+    "perf": "node tests/perf/smoke.mjs",
+    "quality-review": "tsx scripts/quality-review.mts"
   },
   "dependencies": {
     "@langchain/core": "^1.5.2",
@@ -26,12 +34,16 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
+    "@types/node": "^22.20.7",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "puppeteer-core": "^25.19.0",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "tsx": "^4.23.15",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   }
 }

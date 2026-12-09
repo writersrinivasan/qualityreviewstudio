@@ -90,7 +90,7 @@ function detect(rows: string[][]) {
   const cols: Partial<Record<ColKey, number>> = {};
   cols.id = find(/^(id|ref|ref\.?|check id|item id|s\.?\s?no\.?|sl\.?\s?no\.?|no\.?|#)$|\bid\b/);
   cols.check = find(/check|item|question|requirement|control|criteria|description/, cols.id != null ? [cols.id] : []);
-  cols.status = find(/status|result|rating|outcome|pass\s*\/\s*fail|compliance/);
+  cols.status = find(/status|result|rating|outcome|pass\s*\/\s*fail|compliance|compliant|^(answer|response|verdict|met\??)s?$/);
   cols.ev = find(/evidence ref|^evidence$|proof|artefact|artifact/) ?? find(/evidence(?! to collect)/);
   cols.obs = find(/observation|notes?|comment|finding|remark/);
   cols.rec = find(/recommend|action|fix|mitigation/);
@@ -198,7 +198,10 @@ export async function buildDownload(s: Sheet, res: Record<number, RowRes>, forma
 
   const XLSX = await xlsx();
   if (s.kind === "csv") {
-    const ws = XLSX.utils.aoa_to_sheet([s.header, ...filledRows(s, res, " | ")]);
+    // CSV injection guard (security review C2): Excel runs cells that start with = + - @ as formulas.
+    const safe = (v: string) => (/^[=+\-@\t\r]/.test(v) ? `'${v}` : v);
+    const rows = filledRows(s, res, " | ").map((r, i) => (res[i] ? r.map((v, c) => (cellsFor(s, res[i]).some(([k]) => k === c) ? safe(v) : v)) : r));
+    const ws = XLSX.utils.aoa_to_sheet([s.header, ...rows]);
     return { name: `${base}_reviewed.csv`, data: XLSX.utils.sheet_to_csv(ws), mime: "text/csv" };
   }
 

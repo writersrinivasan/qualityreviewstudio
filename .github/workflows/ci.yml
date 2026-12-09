@@ -1,0 +1,94 @@
+# CI for every push and pull request (checklist CI-02, TS-06). All jobs must pass before merge to main.
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint · typecheck · tests · build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - name: Unit + integration tests with coverage gate
+        run: npm run test:coverage
+      - name: Eval harness self-test (demo agent, golden set)
+        run: npm run eval -- --agent demo --set golden
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-and-evals
+          path: |
+            coverage/
+            evals/reports/
+          retention-days: 14
+
+  security:
+    name: Dependency audit · secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Gate on critical only. Known high/moderate advisories in exceljs's dependencies are
+      # accepted with a written rationale: see docs/03-architecture/security-review.md (RISK-09).
+      - name: npm audit (production dependencies)
+        run: npm audit --omit=dev --audit-level=critical
+      - name: gitleaks secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  e2e:
+    name: End-to-end (browser, demo mode)
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: browser-actions/setup-chrome@v1
+        id: chrome
+      - name: Start the app
+        run: |
+          npx next start -p 3000 &
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/health && break; sleep 1; done
+      - name: Run the reviewer journey (xlsx, csv, pdf)
+        env:
+          BASE_URL: http://localhost:3000
+          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
+        run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-screenshots
+          path: tests/e2e/screenshots/
+          retention-days: 14

@@ -1,3 +1,4 @@
+/* The event stream between the agent route and the browser (NDJSON, one event per line). Owner: Tech lead. */
 export type ToolKind = "repo" | "file" | "doc" | "kb" | "dash" | "app";
 
 export interface RowResult {
@@ -16,7 +17,7 @@ export type AgentEvent =
   | { t: "result"; rows: RowResult[] }
   | { t: "answer"; text: string }
   | { t: "error"; text: string; code?: string }
-  | { t: "done"; tokens?: number };
+  | { t: "done"; tokens?: number; requestId?: string };
 
 export interface ReviewRow {
   row: number;

@@ -6,6 +6,22 @@ A hands-on sandbox for quality reviewers. A participant attaches a checklist (Ex
 - **Model:** Groq, bring-your-own-key. Each participant pastes their own free key on the **Your Groq key** page.
 - **No key?** Demo mode replays a recorded expert run of the 18-phase sheet.
 
+## Built with a full AI SDLC — use it as a worked example
+
+Every stage of the lifecycle is in [`docs/`](docs/README.md): charter, risk register and data/compliance; requirements with a traceability matrix; architecture, ADRs and a security review mapped to the OWASP LLM Top 10; agent spec, prompt library and UX; coding standards; test strategy and test report; eval plan; observability, incident runbook and release/rollback; model card, user guide and go-live checklist. Stage 10 is an honest **self-review of this app against all 172 checks** ([QUALITY_REVIEW.md](docs/10-quality-review/QUALITY_REVIEW.md), [filled checklist](docs/10-quality-review/QA_Review_Studio_Quality_Review.xlsx), [readout](docs/10-quality-review/READOUT.md)). Result: **Red → NO-GO for live-model workshops** (8 critical Fails, mostly "not yet measured with a real model"); demo-mode sessions can proceed.
+
+| Command | What it does |
+|---|---|
+| `npm test` / `npm run test:coverage` | Unit + integration tests (Vitest), coverage gate 70 % |
+| `npm run lint` · `npm run typecheck` | ESLint, TypeScript |
+| `npm run e2e` | Browser journeys on a running app (`BASE_URL`, `CHROME_PATH`) |
+| `npm run perf` | Load smoke on a running app |
+| `npm run eval -- --agent demo` | Eval harness self-test (no key) |
+| `GROQ_API_KEY=… npm run eval -- --agent groq` | Real agent vs the golden set, gated by `evals/thresholds.json` |
+| `npm run quality-review` | Regenerates the self-review from `docs/10-quality-review/ratings.psv` |
+
+Operations: `GET /api/health` shows version, commit, live prompt versions and the kill switch; set `AGENT_ENABLED=false` to switch the AI off (demo mode keeps working).
+
 ## Run locally
 
 ```bash
@@ -20,8 +36,9 @@ Production build: `npm run build && npm start`.
 Any Node host that supports Next.js route handlers and streaming works. On Vercel:
 
 1. Push this folder to a Git repository and import it in Vercel.
-2. There are no environment variables to set. Keys come from each participant's browser.
-3. The agent route allows up to 300 seconds per call (`maxDuration`). Each call reviews one small batch of rows, so the default limits are fine.
+2. No environment variables are required. Keys come from each participant's browser.
+3. Optional: `AGENT_ENABLED=false` switches the live agent off (kill switch).
+4. The agent route allows up to 300 seconds per call (`maxDuration`). Each call reviews one small batch of rows, so the default limits are fine.
 
 ## How the key is handled
 
@@ -50,3 +67,9 @@ Any Node host that supports Next.js route handlers and streaming works. On Verce
 | `src/lib/pdfsheet.ts` | Reads checklist items from a PDF and stamps the results onto the same PDF |
 | `src/lib/workspace.ts` | Client run orchestration (batches, retries, stop) |
 | `src/lib/data` | The simulated project and the answer key |
+| `src/config/ai.ts` | Model, limits, time-outs, token budget, prices |
+| `src/lib/server` | Rate limiter, redacted JSON logger, kill switch |
+| `prompts/` | Versioned prompt library and registry |
+| `tests/` | Unit, integration, e2e and load tests |
+| `evals/` | Golden and dev sets, thresholds, runner, reports |
+| `docs/` | The AI SDLC pack |

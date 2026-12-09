@@ -5,7 +5,7 @@ import type { AgentEvent, ReviewRow } from "./agent/events";
 import { demoBatch } from "./agent/demo";
 import { getSettings } from "./settings";
 import { cell, rowId, type LogLine, type RowRes, type Sheet, builtinSheet, parseFile } from "./sheet";
-import { phaseResult, overall, RAG_NAME } from "./scoring";
+import { phaseResult, RAG_NAME } from "./scoring";
 
 /* The review workspace lives in this module, not in a component, so a run keeps going
    while the participant opens the sandbox explorer to look at evidence. */
@@ -248,7 +248,7 @@ export async function startReview(prompt: string, groupNames: string[], onlyRows
     };
     try {
       if (demo) {
-        await demoBatch(idx.map((i) => toReviewRow(s, i)), onEvent, signal);
+        await demoBatch(idx.map((i) => toReviewRow(s, i)), onEvent, signal, run.rows.length > 30);
       } else {
         const prior = priorSummary(s, run.groups.slice(0, run.groups.indexOf(batchGroup[b])));
         await streamAgent({ mode: "review", prompt, rows: idx.map((i) => toReviewRow(s, i)), prior: prior || undefined }, onEvent, signal);
@@ -326,29 +326,4 @@ function demoAnswer(q: string) {
     return `**Demo mode** (no Groq key yet), so this is the recorded expert answer for **${id}**, rated **${STATUS_NAME[k.s]}**.\n\n${k.why}\n\nEvidence: ${k.where.join(", ")}.\n\nAdd your Groq key in Settings to ask the live agent anything in your own words.`;
   }
   return "**Demo mode.** Without a Groq key the assistant can only replay recorded work. Ask about a specific check ID (for example *Why did FS-07 fail?*) to see the recorded expert reasoning, or add your own free Groq key in Settings to ask the live agent anything.";
-}
-
-/* ---------- summary for the download ---------- */
-export function summaryRows(s: Sheet, res: Record<number, RowRes>, model: string): (string | number)[][] {
-  const rate = rateFor(s, res);
-  const out: (string | number)[][] = [
-    ["QA Review Studio · review summary"], ["Sheet", s.file], ["Reviewed", new Date().toLocaleString("en-GB")], ["Reviewer model", model],
-    ["Note", "Training sandbox. Every system, person and number in this review is simulated."], [],
-    ["Group", "Rows", "Pass", "Partial", "Fail", "N/A", "Not reviewed", "Playbook RAG"],
-  ];
-  for (const g of s.groups) {
-    const c = { P: 0, A: 0, F: 0, N: 0 };
-    let u = 0;
-    g.rows.forEach((i) => (res[i] ? c[res[i].s]++ : u++));
-    const ph = CHECKLIST.find((p) => `${p.n}. ${p.name}` === g.name);
-    const r = ph ? phaseResult(ph, rate) : null;
-    out.push([g.name, g.rows.length, c.P, c.A, c.F, c.N, u, r?.rag && r.complete ? RAG_NAME[r.rag] : r ? "Incomplete" : "-"]);
-  }
-  if (s.rows.some((_, i) => CHECKS[rowId(s, i)])) {
-    const o = overall(rate);
-    const done = o.res.filter((x) => x.r.complete).length;
-    out.push([], ["Release recommendation (Playbook)", o.complete ? o.rec
-      : `Not decided: ${done} of 18 phases fully reviewed${o.worst ? ` (worst so far: ${RAG_NAME[o.worst]}${o.worst === "R" ? ", which already means NO-GO" : ""})` : ""}`]);
-  }
-  return out;
 }

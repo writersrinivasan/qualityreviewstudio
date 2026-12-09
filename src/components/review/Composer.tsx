@@ -17,7 +17,7 @@ export function Composer() {
   const hasRun = Object.values(ws.runs).some((r) => r.status !== "running");
   const [mode, setMode] = useState<"review" | "ask">(hasRun ? "ask" : "review");
   const [text, setText] = useState(hasRun ? "" : REVIEW_PROMPT);
-  const [scope, setScope] = useState<string[]>(s ? [s.groups[0]?.name].filter(Boolean) : []);
+  const [scope, setScope] = useState<string[]>(s ? s.groups.map((g) => g.name) : []);
   const [scopeOpen, setScopeOpen] = useState(false);
 
   const scopeRows = s ? s.groups.filter((g) => scope.includes(g.name)).reduce((n, g) => n + g.rows.length, 0) : 0;
@@ -79,12 +79,12 @@ export function Composer() {
                   );
                 })}
               </div>
-              {st.key && scopeRows > 40 && (
-                <p className="rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-900 ring-1 ring-amber-200">
-                  {scopeRows} rows is a big run for a free Groq key: it can take a while and may hit the daily token limit. For a workshop, two or three phases per person works well.
-                </p>
-              )}
             </div>
+          )}
+          {st.key && scopeRows > 40 && (
+            <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-900 ring-1 ring-amber-200">
+              {scopeRows} rows is a big run for a free Groq key: it takes a while and may reach the daily token limit. Rows already done stay filled, and you can retry the rest later or with another model.
+            </p>
           )}
         </div>
       )}

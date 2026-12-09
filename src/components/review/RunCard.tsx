@@ -134,8 +134,8 @@ export function RunCard({ run }: { run: Run }) {
             )}
 
             <div className="flex flex-wrap gap-2">
-              <button className={btnPrimary} onClick={() => downloadFilled(run.model)}><Download size={17} /> {sheet.kind === "pdf" ? "Download the filled PDF" : "Download the filled sheet"}</button>
-              {sheet.kind === "pdf" && <button className={btnGhost} onClick={() => downloadFilled(run.model, "xlsx")}><Download size={17} /> Excel copy</button>}
+              <button className={btnPrimary} onClick={() => downloadFilled()}><Download size={17} /> {sheet.kind === "pdf" ? "Download the filled PDF" : "Download the filled sheet"}</button>
+              {sheet.kind === "pdf" && <button className={btnGhost} onClick={() => downloadFilled("xlsx")}><Download size={17} /> Excel copy</button>}
               {retryRows.length > 0 && !ws.busy && (
                 <button className={btnGhost} onClick={() => startReview(run.prompt, run.groups, retryRows)}><RotateCcw size={16} /> Retry {retryRows.length} unreviewed row{retryRows.length === 1 ? "" : "s"}</button>
               )}

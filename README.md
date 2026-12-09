@@ -34,7 +34,8 @@ Any Node host that supports Next.js route handlers and streaming works. On Verce
 - A free Groq key has daily token limits. Ask each participant to review two or three phases rather than all 172 rows.
 - If someone hits the limit, they can switch model on the Settings page; each model has its own allowance.
 - The **Compare with the trainer's answer key** button appears after a run of the 18-phase sheet, to open a discussion.
-- **PDF checklists:** the app reads items that start with a check ID (PL-01), a number (1. or 1)) or a bullet. It gives back the same PDF with a coloured Pass / Partial / Fail / N/A stamp beside each item and results pages at the end, plus an Excel copy. Scanned (image-only) PDFs can't be read: export them to Excel first.
+- **Same file back.** Whatever is attached comes back in the same format with the same rows: Excel keeps its sheets, formatting and columns (answers use the sheet's own words, such as P / Pt / F / NA); CSV keeps one line per row; a PDF keeps every page, with the matching Result box ticked (or the option circled) and the evidence written inside each row's Notes cell. Nothing is appended. A PDF can also be downloaded as an Excel copy.
+- **PDF checklists:** tables with ID and Check columns are read column by column; plain lists whose items start with a check ID (PL-01), a number or a bullet also work. Scanned (image-only) PDFs can't be read: export them to Excel first.
 - `public/samples/` holds the sample sheets and the sample PDF. Regenerate them with `node scripts/make-samples.mjs` and `node scripts/make-sample-pdf.mjs`.
 
 ## Where things are

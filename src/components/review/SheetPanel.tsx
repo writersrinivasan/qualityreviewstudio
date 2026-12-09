@@ -59,10 +59,10 @@ export function SheetPanel() {
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-700"><FileSpreadsheet size={20} /></span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-[16px] font-bold text-slate-900">{s.file}</p>
-            <p className="truncate text-[13px] text-slate-500">{s.kind === "pdf" ? `PDF · ${s.rows.length} items read · results are stamped beside each item and listed at the end` : `Sheet “${s.sheetName}” · ${s.rows.length} rows · writes to ${resultCols.join(", ")}`}</p>
+            <p className="truncate text-[13px] text-slate-500">{s.kind === "pdf" ? `PDF · ${s.rows.length} items read · results go into the same PDF: each row\u2019s Result is marked and notes are written in its Notes cell` : `Sheet “${s.sheetName}” · ${s.rows.length} rows · writes to ${resultCols.join(", ")}`}</p>
           </div>
           <button className={btnGhost} onClick={() => downloadFilled()} disabled={counts.U === counts.all}><Download size={16} /> {s.kind === "pdf" ? "PDF" : "Download"}</button>
-          {s.kind === "pdf" && <button className={btnGhost} onClick={() => downloadFilled(undefined, "xlsx")} disabled={counts.U === counts.all}><Download size={16} /> Excel</button>}
+          {s.kind === "pdf" && <button className={btnGhost} onClick={() => downloadFilled("xlsx")} disabled={counts.U === counts.all}><Download size={16} /> Excel</button>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {FILTERS.map(({ f, label }) => (

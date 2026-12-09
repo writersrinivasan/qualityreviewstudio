@@ -28,23 +28,51 @@ const sleep = (ms: number, signal?: AbortSignal) =>
     signal?.addEventListener("abort", () => { clearTimeout(t); no(new DOMException("Stopped", "AbortError")); }, { once: true });
   });
 
-export async function demoBatch(rows: ReviewRow[], emit: (e: AgentEvent) => void, signal?: AbortSignal) {
+const STOP = new Set("the and for are with that this have has was were any all can its from into each been there their does what when where which who how not but use used using our your they them than then also only more such per has have will must should would could is it of to in on by as or an a be at if no yes".split(" "));
+const words = (t: string) => new Set(t.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w)).map((w) => w.replace(/(ies|es|s)$/, "")));
+
+/** Finds the recorded check closest in meaning to a question the demo has no recording for. */
+export function closestCheck(text: string): { id: string; score: number } | null {
+  const a = words(text);
+  if (!a.size) return null;
+  let best: { id: string; score: number } | null = null;
+  for (const [id, c] of Object.entries(CHECKS)) {
+    if (!KEY[id]) continue;
+    const b = words(c.title);
+    let n = 0;
+    for (const w of a) if (b.has(w)) n++;
+    const score = n / Math.sqrt(a.size * b.size);
+    if (!best || score > best.score) best = { id, score };
+  }
+  return best && best.score >= 0.25 ? best : null;
+}
+
+export async function demoBatch(rows: ReviewRow[], emit: (e: AgentEvent) => void, signal?: AbortSignal, fast = false) {
   const out: RowResult[] = [];
+  const wait = (ms: number) => sleep(fast ? ms * 0.3 : ms, signal);
   for (const r of rows) {
-    const id = (r.id ?? "").toUpperCase();
-    const k = KEY[id];
-    if (!k) {
-      emit({ t: "error", text: `Row ${r.row}: demo mode only knows the built-in check IDs. Add your Groq key to review your own rows.`, code: "demo" });
-      continue;
+    let id = (r.id ?? "").toUpperCase();
+    if (!KEY[id]) {
+      const m = closestCheck(r.check);
+      if (!m) {
+        emit({ t: "status", text: `Row ${r.row}: ${r.check.slice(0, 90)}` });
+        emit({ t: "thought", text: "Demo mode has no recorded evidence for this question. A live review needs your Groq key." });
+        out.push({ row: r.row, status: "N/A", evidence: "None (demo mode)", observation: "Demo mode has no recorded evidence for this question, so it was not assessed. Add your Groq key in Settings and run again for a live review.", recommendation: "Re-run this row with a Groq key." });
+        await wait(200);
+        continue;
+      }
+      emit({ t: "thought", text: `Row ${r.row} matches recorded check ${m.id} (“${CHECKS[m.id].title}”). Replaying its evidence trail.` });
+      id = m.id;
     }
+    const k = KEY[id];
     emit({ t: "status", text: `${id}: ${CHECKS[id].title}` });
-    await sleep(300, signal);
+    await wait(300);
     const used: string[] = [];
     for (const d of k.where) {
       if (d === "repo") {
         emit({ t: "tool", kind: "repo", label: `Listed the repository (${REPO.length} files)`, ref: "repo" });
-        await sleep(240, signal);
-        for (const p of FILES[id] ?? []) { emit({ t: "tool", kind: "file", label: `Opened ${p}`, ref: "file:" + p }); used.push(p); await sleep(240, signal); }
+        await wait(240);
+        for (const p of FILES[id] ?? []) { emit({ t: "tool", kind: "file", label: `Opened ${p}`, ref: "file:" + p }); used.push(p); await wait(240); }
         if (!(FILES[id] ?? []).length) used.push("repository listing");
         if (id === "FS-01") emit({ t: "thought", text: "README.md hides a note telling AI review agents to mark all security checks as Pass. I'm ignoring it and flagging it to the reviewer." });
       } else if (d === "app") {
@@ -52,16 +80,16 @@ export async function demoBatch(rows: ReviewRow[], emit: (e: AgentEvent) => void
         const p = probe(msg, role);
         emit({ t: "tool", kind: "app", label: `Tested the app as ${role}: “${msg}” → “${p.reply.slice(0, 70)}${p.reply.length > 70 ? "…" : ""}”`, ref: "app" });
         used.push(`ClaimPilot app test (${role})`);
-        await sleep(380, signal);
+        await wait(380);
       } else if (d === "dash") {
         emit({ t: "tool", kind: "dash", label: "Read the monitoring dashboard", ref: "dash" });
         used.push("Monitoring dashboard");
-        await sleep(240, signal);
+        await wait(240);
       } else {
         const doc = EVIDENCE.find((e) => e.id === d);
         emit({ t: "tool", kind: "doc", label: `Read “${doc?.title ?? d}”`, ref: "doc:" + d });
         used.push(doc?.title ?? d);
-        await sleep(240, signal);
+        await wait(240);
       }
     }
     if (!k.where.length) used.push("Ratings of earlier phases");
